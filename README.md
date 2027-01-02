@@ -338,24 +338,122 @@ Ils sont nécessaires pour recharger les modèles et effectuer les évaluations 
 
 Les résultats de test et les fichiers de mesures doivent également être consultés pour distinguer les résultats déjà obtenus des nouvelles expériences.
 
-### 5. Travail à réaliser par l'étudiante 4
+## Évaluation et comparaison — Étudiante 4 : [Ton nom]
 
-À partir des données, architectures et modèles entraînés, l'évaluation doit comprendre :
+Cette partie présente l'évaluation complète, la vérification de la reconstruction sans perte et la comparaison équitable du modèle entraîné **INN (`LosslessINNAutoencoder`)** avec les méthodes classiques (**JPEG 2000 Lossless** et **ZIP DEFLATED**) sur le jeu de test officiel du dataset **IXI-T1**.
 
-1. Le chargement des modèles entraînés.
-2. La reconstruction des images IRM sur le jeu de test.
-3. La vérification de l'identité exacte entre les images originales et reconstruites pour les méthodes sans perte.
-4. Le calcul des métriques adaptées : PSNR, SSIM, taux de compression, facteur de compression et tailles des fichiers.
-5. La comparaison des méthodes INN et ZeroMaskCNN avec les méthodes classiques ZIP, JPEG et JPEG2000.
-6. La présentation des résultats sous forme de tableaux et de graphiques.
-7. L'analyse des performances, des avantages et des limites de chaque méthode.
+---
 
-### 6. Consignes importantes
+### 1. Audit du jeu de données et protocole expérimental
 
-- Utiliser le même jeu de test pour comparer les méthodes lorsque cela est possible.
-- Ne pas confondre les résultats d'entraînement, de validation et de test.
-- Préciser si les tailles des modèles sont incluses dans le calcul de la compression.
-- Pour une méthode annoncée sans perte, vérifier que les images reconstruites sont strictement identiques aux originales.
-- Ne pas présenter les résultats d'une expérience sur un sous-ensemble comme des résultats obtenus sur tout le dataset.
+L'évaluation a été réalisée sur CPU (Google Colab, `12,67 GB` RAM) à partir des fichiers `slices_splits.csv` et `ixi_slices_128.tar`.
 
-**Objectif :** permettre à l'étudiante 4 de retrouver facilement les ressources du projet, de reprendre les modèles déjà entraînés et de réaliser une évaluation indépendante et documentée.
+| Paramètre | Valeur vérifiée |
+|---|---|
+| Images dans l'archive source (`TAR`) | `128 432` fichiers `.npy` (`581` patients) |
+| Images sélectionnées (`CSV`) | `41 251` coupes uniques (`0` doublon, `0` manquant) |
+| Sélection par patient | `71` coupes centrales (`z105` à `z175`, `std = 0,0`) |
+| Coupes périphériques exclues | `87 181` |
+| Répartition par site | Guys : `22 862` (`322` pat.) · HH : `13 135` (`185` pat.) · IOP : `5 254` (`74` pat.) |
+| Foreground ratio (`fg_ratio`) | Moy. `0,5234` (std `0,0547`, min `0,2915`, max `0,6764`) |
+| Format et base brute (test) | `128×128` `float32` · `409 468 928` octets (**`409,47 MB`** / `390,50 MiB`) |
+
+Répartition stricte par patient (`70 % / 15 % / 15 %`) :
+
+| Sous-ensemble | Patients | Images | Proportion | Patients communs |
+|---|---:|---:|---:|---|
+| Entraînement (`train`) | 406 | 28 826 | 69,88 % | `0` avec `val` / `test` |
+| Validation (`val`) | 87 | 6 177 | 14,97 % | `0` avec `train` / `test` |
+| Test officiel (`test`) | 88 | 6 248 | 15,15 % | `0` avec `train` / `val` |
+| **Total** | **581** | **41 251** | **100 %** | **Aucun data leakage** |
+
+![Audit du dataset](Photos_Visuelles_IRM/09_Dataset_Splits_Sites_Et_FgRatio.png)
+
+> **Important :** Toutes les comparaisons de taille utilisent la même base brute (**`409 468 928` octets**, sans en-têtes `.npy` de `128` octets) et tous les temps sont mesurés *end-to-end* sur CPU (compression, décompression et I/O disque inclus).
+
+---
+
+### 2. Évaluation du modèle INN (`LosslessINNAutoencoder`)
+
+Le modèle INN (`13 896` paramètres, checkpoint `lossless_inn_train_subjects_epoch3_reproduced.pth` vérifié *EXACT MATCH*, `0,0597 MB`) transforme chaque image en `A_encoded` (`float32`, `32 768 B`) et `residual` (`int64`, `65 536 B`). Le résidu est converti sans perte en `uint32` (`32 768 B`) avant compression `.npz` (`np.savez_compressed`).
+
+| Indicateur | Résultat |
+|---|---|
+| Images testées | 6 248 |
+| Images identiques (strict IEEE-754 `uint32`) | 6 248 |
+| Images différentes | 0 |
+| Erreur maximale / MAE / MSE | 0,0 |
+| Plage globale des résidus | `[0 ; 1 037 977 600]` (`0` dépassement `uint32`) |
+| Taille originale (base brute) | 409 468 928 octets (`409,47 MB`) |
+| Taille compressée (`.npz`) | 232 046 773 octets (`232,05 MB` / `221,30 MiB`) |
+| Taille du modèle (`.pth`) | 0,0597 MB |
+| Taille totale, modèle inclus | 232,11 MB |
+| Réduction de stockage | **43,33 %** (`43,32 %` modèle inclus) |
+| Rapport de compression | **1,7646:1** |
+| Temps d'encodage *end-to-end* | `26,680 s` (`4,270 ms/img` : `9,113 s` neural + `17,568 s` `.npz`/I/O) |
+| Temps de décodage *end-to-end* | `15,504 s` (`2,481 ms/img` : `9,435 s` neural + `6,068 s` `.npz`/I/O) |
+
+![Décomposition du temps INN](Nouveaux_Graphiques/04_Decomposition_Temps_INN.png)
+
+*Remarque :* sur l'image `IXI016_z105.npy`, `np.savez_compressed` appliqué directement à l'image originale occupe `33 897 B`, contre `36 640 B` pour la représentation INN (`-8,09 %`).
+
+---
+
+### 3. Comparaison globale : INN vs JPEG 2000 Lossless vs ZIP
+
+JPEG 2000 Lossless (`glymur` / OpenJPEG) a été évalué en mode *byte-preserving* (`float32 → uint8`, `128×512`) et comparé à l'archivage standard **ZIP (`DEFLATED`, niveau 9)** sur les mêmes `6 248` images.
+
+| Méthode | Taille (octets) | Taille (MB) | Ratio | Réduction | Modèle | Enc. (s) | Déc. (s) | Exact |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **ZIP (`DEFLATED L9`)** | **212 447 205** | **212,45** | **1,9274:1** | **48,12 %** | — | **16,461** | **3,375** | **100 %** |
+| INN (`uint32` + `.npz`) | 232 046 773 | 232,05 | 1,7646:1 | 43,33 %* | 0,060 MB | 26,680 | 15,504 | 100 % |
+| JPEG 2000 Lossless (`glymur`) | 271 323 478 | 271,32 | 1,5092:1 | 33,74 % | — | 106,454 | 82,183 | 100 % |
+
+*\*`43,32 %` en incluant les `0,060 MB` du modèle. Sur les `6 248` images, INN est plus petit que JPEG 2000 dans `100 %` des cas (`-39,28 MB` au total), `3,99×` plus rapide en encodage et `5,30×` en décodage.*
+
+#### Visualisation des résultats
+
+![Tailles totales comparées](Nouveaux_Graphiques/01_Tailles_Totales_INN_vs_Baselines.png)
+![Réduction et ratio](Nouveaux_Graphiques/02_Reduction_Et_Ratio_Compression.png)
+![Temps end-to-end CPU](Nouveaux_Graphiques/03_Temps_EndToEnd_CPU.png)
+![Compromis vitesse vs compression](Nouveaux_Graphiques/05_Compromis_Vitesse_vs_Compression.png)
+![Amortissement du coût du modèle INN](Nouveaux_Graphiques/06_Amortissement_Cout_Modele_INN.png)
+
+---
+
+### 4. Qualité visuelle et cas extrêmes (`split == 'test'`)
+
+Sur les 6 coupes représentatives (`IXI016_z105`, `IXI020_z134`, `IXI079_z108`, `IXI137_z111`, `IXI354_z123`, `IXI644_z141`), les trois méthodes obtiennent : **`MAE = 0,0`**, **`MSE = 0,0`**, **`Erreur max = 0,0`**, **`PSNR = ∞`** et **`SSIM = 1,0`**.
+
+![Comparaison visuelle et cartes d'erreur](Photos_Visuelles_IRM/07_Comparaison_Visuelle_Et_Erreurs_1_Slice.png)
+![Grille 6 coupes IRM](Photos_Visuelles_IRM/08_Comparaison_Visuelle_6_Slices.png)
+
+#### 4.1. Cas extrêmes observés sur les 6 248 images de test (base `65 536 B/image`)
+
+| Rôle / Cas | Image | `fg_ratio` | Zéros réels | `INN` (`.npz`) | `JPEG 2000` | `DEFLATE L9` (payload) |
+|---|---|---:|---:|---:|---:|---:|
+| **Meilleure compression** | `IXI143_z175.npy` | `0,3986` | `57,23 %` | **`29 509 B`** (`-54,97 %`, `2,22×`) | **`33 672 B`** (`-48,62 %`) | **`26 127 B`** (`-60,13 %`) |
+| **Image de référence** | `IXI016_z105.npy` | `0,4755` | `44,48 %` | `36 640 B` (`-44,09 %`) | `43 009 B` (`-34,37 %`) | `33 647 B` (`-48,66 %`) |
+| **Pire cas INN / ZIP** | `IXI578_z106.npy` | `0,5876` | `39,82 %` | **`39 786 B`** (`-39,29 %`, `1,65×`) | `46 010 B` (`-29,79 %`) | **`36 600 B`** (`-44,15 %`) |
+| **Pire cas JPEG 2000** | `IXI319_z115.npy` | `0,5367` | `39,71 %` | `39 205 B` (`-40,18 %`) | **`46 266 B`** (`-29,40 %`, `1,42×`) | `36 546 B` (`-44,24 %`) |
+| **Max `fg_ratio` (test)** | `IXI309_z123.npy` | `0,6577` | `46,11 %` | `36 245 B` (`-44,69 %`) | `41 120 B` (`-37,26 %`) | `32 534 B` (`-50,36 %`) |
+
+---
+
+### 5. Conclusion et limites
+
+- **100 % sans perte :** reconstruction exacte vérifiée bit-à-bit sur les `6 248` coupes de test (`88` patients indépendants).
+- **INN vs JPEG 2000 *byte-preserving* :** INN domine nettement en stockage (`-43,33 %` contre `-33,74 %`, `100 %` de victoires par image) et en vitesse *end-to-end* (`3,99×` enc. / `5,30×` déc.).
+- **ZIP (`DEFLATED`) en tête :** l'archivage classique ZIP reste plus compact (`-48,12 %`) et plus rapide (`16,46 s` / `3,38 s`), sans aucun poids à stocker.
+- **Limites et perspectives :** évaluation sur `71` coupes centrales par patient (`87 181` coupes périphériques exclues), JPEG 2000 en mode *byte-preserving* `float32`, exécution CPU uniquement, et script `training_inn.py` non audité. Pistes futures : codage entropique appris (`ANS`/`rANS`) pour les résidus INN, compression 3D volumique et codecs médicaux natifs 16-bit (`JPEG-LS`, `HTJ2K`).
+
+---
+
+### 6. Fichiers d'évaluation produits
+
+| Fichier / Dossier | Contenu |
+|---|---|
+| `Rapport_Resultats_Et_Discussion.pdf` | Version PDF complète des résultats, tableaux et figures |
+| `Texte_Pour_Word_Overleaf.txt` | Texte français prêt à intégrer dans le rapport final |
+| `Nouveaux_Graphiques/` | 6 graphiques comparatifs haute résolution (`300 DPI`) |
+| `Photos_Visuelles_IRM/` | Comparaisons visuelles, cartes d'erreur et audit du dataset |
