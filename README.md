@@ -338,7 +338,7 @@ Ils sont nécessaires pour recharger les modèles et effectuer les évaluations 
 
 Les résultats de test et les fichiers de mesures doivent également être consultés pour distinguer les résultats déjà obtenus des nouvelles expériences.
 
-## Évaluation et comparaison — Étudiante 4 : [Ton nom]
+## Évaluation et comparaison — Étudiante 4 : MALAK DHAILI
 
 Cette partie présente l'évaluation complète, la vérification de la reconstruction sans perte et la comparaison équitable du modèle entraîné **INN (`LosslessINNAutoencoder`)** avec les méthodes classiques (**JPEG 2000 Lossless** et **ZIP DEFLATED**) sur le jeu de test officiel du dataset **IXI-T1**.
 
