@@ -367,7 +367,7 @@ Répartition stricte par patient (`70 % / 15 % / 15 %`) :
 | Test officiel (`test`) | 88 | 6 248 | 15,15 % | `0` avec `train` / `val` |
 | **Total** | **581** | **41 251** | **100 %** | **Aucun data leakage** |
 
-![Audit du dataset](Photos_Visuelles_IRM/09_Dataset_Splits_Sites_Et_FgRatio.png)
+![Audit du dataset](Evaluation/Photos_Visuelles_IRM/09_Dataset_Splits_Sites_Et_FgRatio.png)
 
 > **Important :** Toutes les comparaisons de taille utilisent la même base brute (**`409 468 928` octets**, sans en-têtes `.npy` de `128` octets) et tous les temps sont mesurés *end-to-end* sur CPU (compression, décompression et I/O disque inclus).
 
@@ -393,8 +393,7 @@ Le modèle INN (`13 896` paramètres, checkpoint `lossless_inn_train_subjects_ep
 | Temps d'encodage *end-to-end* | `26,680 s` (`4,270 ms/img` : `9,113 s` neural + `17,568 s` `.npz`/I/O) |
 | Temps de décodage *end-to-end* | `15,504 s` (`2,481 ms/img` : `9,435 s` neural + `6,068 s` `.npz`/I/O) |
 
-![Décomposition du temps INN](Nouveaux_Graphiques/04_Decomposition_Temps_INN.png)
-
+![Décomposition du temps INN](Evaluation/Nouveaux_Graphiques/04_Decomposition_Temps_INN.png)
 *Remarque :* sur l'image `IXI016_z105.npy`, `np.savez_compressed` appliqué directement à l'image originale occupe `33 897 B`, contre `36 640 B` pour la représentation INN (`-8,09 %`).
 
 ---
@@ -413,11 +412,11 @@ JPEG 2000 Lossless (`glymur` / OpenJPEG) a été évalué en mode *byte-preservi
 
 #### Visualisation des résultats
 
-![Tailles totales comparées](Nouveaux_Graphiques/01_Tailles_Totales_INN_vs_Baselines.png)
-![Réduction et ratio](Nouveaux_Graphiques/02_Reduction_Et_Ratio_Compression.png)
-![Temps end-to-end CPU](Nouveaux_Graphiques/03_Temps_EndToEnd_CPU.png)
-![Compromis vitesse vs compression](Nouveaux_Graphiques/05_Compromis_Vitesse_vs_Compression.png)
-![Amortissement du coût du modèle INN](Nouveaux_Graphiques/06_Amortissement_Cout_Modele_INN.png)
+![Tailles totales comparées](Evaluation/Nouveaux_Graphiques/01_Tailles_Totales_INN_vs_Baselines.png)
+![Réduction et ratio](Evaluation/Nouveaux_Graphiques/02_Reduction_Et_Ratio_Compression.png)
+![Temps end-to-end CPU](Evaluation/Nouveaux_Graphiques/03_Temps_EndToEnd_CPU.png)
+![Compromis vitesse vs compression](Evaluation/Nouveaux_Graphiques/05_Compromis_Vitesse_vs_Compression.png)
+![Amortissement du coût du modèle INN](Evaluation/Nouveaux_Graphiques/06_Amortissement_Cout_Modele_INN.png)
 
 ---
 
@@ -425,9 +424,8 @@ JPEG 2000 Lossless (`glymur` / OpenJPEG) a été évalué en mode *byte-preservi
 
 Sur les 6 coupes représentatives (`IXI016_z105`, `IXI020_z134`, `IXI079_z108`, `IXI137_z111`, `IXI354_z123`, `IXI644_z141`), les trois méthodes obtiennent : **`MAE = 0,0`**, **`MSE = 0,0`**, **`Erreur max = 0,0`**, **`PSNR = ∞`** et **`SSIM = 1,0`**.
 
-![Comparaison visuelle et cartes d'erreur](Photos_Visuelles_IRM/07_Comparaison_Visuelle_Et_Erreurs_1_Slice.png)
-![Grille 6 coupes IRM](Photos_Visuelles_IRM/08_Comparaison_Visuelle_6_Slices.png)
-
+![Comparaison visuelle et cartes d'erreur](Evaluation/Photos_Visuelles_IRM/07_Comparaison_Visuelle_Et_Erreurs_1_Slice.png)
+![Grille 6 coupes IRM](Evaluation/Photos_Visuelles_IRM/08_Comparaison_Visuelle_6_Slices.png)
 #### 4.1. Cas extrêmes observés sur les 6 248 images de test (base `65 536 B/image`)
 
 | Rôle / Cas | Image | `fg_ratio` | Zéros réels | `INN` (`.npz`) | `JPEG 2000` | `DEFLATE L9` (payload) |
